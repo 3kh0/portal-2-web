@@ -62,6 +62,27 @@ CPhysCollide *ShapeSettingsToPhysCollide( const T& settings )
 
 //-------------------------------------------------------------------------------------------------
 
+// jolt scales its tolerance with the distance from the origin, thin shapes only build around their own center
+static CPhysConvex *HullToPhysConvex( const JPH::Vec3 *pPoints, int nCount )
+{
+	JPH::ConvexHullShapeSettings settings( pPoints, nCount, kMaxConvexRadius, nullptr /* material */ );
+	settings.mHullTolerance = 0.0f; // Slart: Otherwise some polyhedrons crash :(
+	if ( nCount == 0 || !settings.Create().HasError() )
+		return ShapeSettingsToPhysConvex( settings );
+
+	JPH::Vec3 center = JPH::Vec3::sZero();
+	for ( int i = 0; i < nCount; i++ )
+		center += pPoints[ i ] / float( nCount );
+
+	std::vector< JPH::Vec3 > local( pPoints, pPoints + nCount );
+	for ( JPH::Vec3 &point : local )
+		point -= center;
+
+	JPH::Ref< JPH::ConvexHullShapeSettings > pLocal = new JPH::ConvexHullShapeSettings( local.data(), nCount, kMaxConvexRadius, nullptr /* material */ );
+	pLocal->mHullTolerance = 0.0f;
+	return ShapeSettingsToPhysConvex( JPH::RotatedTranslatedShapeSettings( center, JPH::Quat::sIdentity(), pLocal ) );
+}
+
 CPhysConvex *JoltPhysicsCollision::ConvexFromVerts( Vector **pVerts, int vertCount )
 {
 	// This uses this and not a CUtlVector or std::vector or whatever for two reasons:
@@ -73,9 +94,7 @@ CPhysConvex *JoltPhysicsCollision::ConvexFromVerts( Vector **pVerts, int vertCou
 	for ( int i = 0; i < vertCount; i++ )
 		verts[ i ] = SourceToJolt::Distance( *pVerts[ i ] );
 
-	JPH::ConvexHullShapeSettings settings( verts.get(), vertCount, kMaxConvexRadius, nullptr /* material */ );
-	settings.mHullTolerance = 0.0f;
-	return ShapeSettingsToPhysConvex( settings );
+	return HullToPhysConvex( verts.get(), vertCount );
 }
 
 CPhysConvex *JoltPhysicsCollision::ConvexFromPlanes( float *pPlanes, int planeCount, float mergeDistance )
@@ -130,11 +149,7 @@ CPhysConvex *JoltPhysicsCollision::ConvexFromConvexPolyhedron( const CPolyhedron
 	for ( unsigned short i = 0; i < ConvexPolyhedron.iVertexCount; ++i )
 		pPoints[i] = SourceToJolt::Distance( ConvexPolyhedron.pVertices[i] );
 
-	JPH::ConvexHullShapeSettings settings( pPoints.get(), ConvexPolyhedron.iVertexCount, kMaxConvexRadius, nullptr /* material */);
-	settings.mHullTolerance = 0.0f; // Slart: Otherwise some polyhedrons crash :(
-	CPhysConvex *pPhysConvex = ShapeSettingsToPhysConvex( settings );
-
-	return pPhysConvex;
+	return HullToPhysConvex( pPoints.get(), ConvexPolyhedron.iVertexCount );
 }
 
 void JoltPhysicsCollision::ConvexesFromConvexPolygon( const Vector &vPolyNormal, const Vector *pPoints, int iPointCount, CPhysConvex **pOutput )

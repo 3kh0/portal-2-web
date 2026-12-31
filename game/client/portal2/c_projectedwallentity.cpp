@@ -1173,45 +1173,22 @@ void C_ProjectedWallEntity::ProjectWall( void )
 		}
 		else
 		{
-			// six planes of the collideable for this wall
-			float flWallPlanes[6 * 4];
-			(-vecForward).CopyToArray( &flWallPlanes[0 * 4] );
-			flWallPlanes[0 * 4 + 3]				= vWallStartPoint.Dot( -vecForward );
-
-			vecForward.CopyToArray( &flWallPlanes[1 * 4] );
-			flWallPlanes[1 * 4 + 3]				= vWallEndPoint.Dot( vecForward );
-
-			Vector vWallPointRight				= vWallStartPoint + vecRight * (m_flWidth/2.0f);
-			vecRight.CopyToArray( &flWallPlanes[2 * 4] );
-			flWallPlanes[2 * 4 + 3]				= vWallPointRight.Dot( vecRight );
-
-			Vector vWallPointLeft				= vWallStartPoint - vecRight * (m_flWidth/2.0f);
-			(-vecRight).CopyToArray( &flWallPlanes[3 * 4] );
-			flWallPlanes[3 * 4 + 3]				= vWallPointLeft.Dot( -vecRight );
-
-			Vector vWallPointUp					= vWallStartPoint + vecUp * (m_flHeight/2.0f);
-			vecUp.CopyToArray( &flWallPlanes[4 * 4] );
-			flWallPlanes[4 * 4 + 3]				= vWallPointUp.Dot( vecUp );
-
-			Vector vWallPointDown				= vWallStartPoint - vecUp * (m_flHeight/2.0f);
-			(-vecUp).CopyToArray( &flWallPlanes[5 * 4] );
-			flWallPlanes[5 * 4 + 3]				= vWallPointDown.Dot( -vecUp );
-
-			// create a convex physcollide from the planes
-			CPolyhedron *pTempPolyhedron = GeneratePolyhedronFromPlanes( flWallPlanes, 6, FLT_EPSILON );
-			if ( !pTempPolyhedron )
+			// this far from the map origin a slab this thin rounds away when built from planes
+			const Vector vHalfRight = vecRight * (m_flWidth * 0.5f), vHalfUp = vecUp * (m_flHeight * 0.5f);
+			Vector vVerts[8];
+			Vector *pVerts[8];
+			for ( int i = 0; i < 8; i++ )
 			{
-				Warning( "CProjectedWallEntity: GeneratePolyhedronFromPlanes failed! Get a save game for me!.\n" );
-				Assert( 0 );
-				return;
+				vVerts[i] = ( ( i & 1 ) ? vWallEndPoint : vWallStartPoint ) + ( ( i & 2 ) ? vHalfRight : -vHalfRight ) + ( ( i & 4 ) ? vHalfUp : -vHalfUp );
+				pVerts[i] = &vVerts[i];
 			}
-			CPhysConvex *pTempConvex = physcollision->ConvexFromConvexPolyhedron( *pTempPolyhedron );
-			pTempPolyhedron->Release();
+
+			CPhysConvex *pTempConvex = physcollision->ConvexFromVerts( pVerts, 8 );
 			if ( !pTempConvex )
 			{
 				Assert( 0 );
 				return;
-			}	
+			}
 
 			pWallCollideable = physcollision->ConvertConvexToCollide( &pTempConvex, 1 );
 		}

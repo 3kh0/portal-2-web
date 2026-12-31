@@ -1365,6 +1365,8 @@ public:
 
 private:
 
+	bool IsInside( IPhysicsObject *pObject );
+
 	string_t						m_iFilterName;
 	CHandle<CBaseFilter>			m_hFilter;
 	bool							m_bDisabled;
@@ -1434,7 +1436,24 @@ bool CFuncVPhysicsClip::EntityPassesFilter( CBaseEntity *pOther )
 
 bool CFuncVPhysicsClip::ForceVPhysicsCollide( CBaseEntity *pEntity )
 {
-	return EntityPassesFilter(pEntity);
+	return EntityPassesFilter(pEntity) && !IsInside( pEntity->VPhysicsGetObject() );
+}
+
+// maps wrap clips around resting objects, jolt would squeeze those through the floor
+bool CFuncVPhysicsClip::IsInside( IPhysicsObject *pObject )
+{
+	IPhysicsObject *pClip = VPhysicsGetObject();
+	if ( !pObject || !pClip )
+		return false;
+
+	Vector vecClip, vecCenter;
+	QAngle angClip;
+	pClip->GetPosition( &vecClip, &angClip );
+	pObject->LocalToWorld( &vecCenter, pObject->GetMassCenterLocalSpace() );
+
+	trace_t tr;
+	physcollision->TraceBox( vecCenter, vecCenter, vec3_origin, vec3_origin, pClip->GetCollide(), vecClip, angClip, &tr );
+	return tr.startsolid;
 }
 
 void CFuncVPhysicsClip::InputEnable( inputdata_t &inputdata )
