@@ -169,6 +169,14 @@ public:
 	JPH::BodyID GetBodyID() { return m_pBody->GetID(); }
 	JPH::Body *GetBody() { return m_pBody; }
 
+	bool CheckStartedInside( JoltPhysicsObject *pStatic );
+	bool StartedInside( JoltPhysicsObject *pStatic ) const { return m_StartedInside == pStatic->m_pBody->GetID().GetIndexAndSequenceNumber(); }
+	void ClearStartedInside( JoltPhysicsObject *pStatic )
+	{
+		if ( StartedInside( pStatic ) )
+			m_StartedInside = JPH::BodyID::cInvalidBodyID;
+	}
+
 	void UpdateEnvironment( JoltPhysicsEnvironment *pEnvironment );
 
 	void AddDestroyedListener( IJoltObjectDestroyedListener *pListener );
@@ -292,6 +300,9 @@ private:
 	AngularImpulse m_vLastAngularVelocity;
 	Vector m_vLastPosition;
 	QAngle m_qLastOrientation;
+
+	JPH::Vec3 m_vStartPosition = JPH::Vec3::sZero();
+	std::atomic< uint32 > m_StartedInside = { JPH::BodyID::cInvalidBodyID };
 
 	CUtlVector< IJoltObjectDestroyedListener * > m_destroyedListeners;
 

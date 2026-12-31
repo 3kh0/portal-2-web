@@ -61,6 +61,8 @@ JoltPhysicsObject::JoltPhysicsObject( JPH::Body *pBody, JoltPhysicsEnvironment *
 		}
 	}
 
+	m_vStartPosition = m_pBody->GetPosition();
+
 	UpdateMaterialProperties();
 }
 
@@ -71,6 +73,26 @@ JoltPhysicsObject::JoltPhysicsObject( JPH::Body *pBody, JoltPhysicsEnvironment *
 	, m_pGameData( pGameData )
 {
 	RestoreObjectState( recorder );
+	m_vStartPosition = m_pBody->GetPosition();
+}
+
+// ivp let objects created inside a closed hull fall out of it, sp_a3_bomb_flings drops bombs through a solid tube
+bool JoltPhysicsObject::CheckStartedInside( JoltPhysicsObject *pStatic )
+{
+	if ( IsStatic() || !pStatic->IsStatic() || m_pShadowController || m_pBody->GetPosition() != m_vStartPosition )
+		return false;
+
+	const JPH::Shape *pShape = pStatic->m_pBody->GetShape();
+	if ( pShape->GetType() != JPH::EShapeType::Convex )
+		return false;
+
+	JPH::AnyHitCollisionCollector< JPH::CollidePointCollector > collector;
+	pShape->CollidePoint( pStatic->m_pBody->GetInverseCenterOfMassTransform() * m_pBody->GetCenterOfMassPosition(), JPH::SubShapeIDCreator(), collector );
+	if ( !collector.HadHit() )
+		return false;
+
+	m_StartedInside = pStatic->m_pBody->GetID().GetIndexAndSequenceNumber();
+	return true;
 }
 
 JoltPhysicsObject::~JoltPhysicsObject()

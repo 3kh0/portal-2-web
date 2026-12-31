@@ -50,6 +50,9 @@ public:
 		JoltPhysicsObject* pObject1 = reinterpret_cast<JoltPhysicsObject*>( inBody1.GetUserData() );
 		JoltPhysicsObject* pObject2 = reinterpret_cast<JoltPhysicsObject*>( inBody2.GetUserData() );
 
+		if ( !pObject1->CheckStartedInside( pObject2 ) )
+			pObject2->CheckStartedInside( pObject1 );
+
 		bool bShouldCollide = ShouldCollide( pObject1, pObject2 );
 		// If the game says we shouldn't collide, we will treat this as a sensor
 		// to satisfy the StartTouch/EndTouch events.
@@ -177,6 +180,9 @@ public:
 		JoltPhysicsObject *pObject1 = reinterpret_cast< JoltPhysicsObject * >( pBody1->GetUserData() );
 		JoltPhysicsObject *pObject2 = reinterpret_cast< JoltPhysicsObject * >( pBody2->GetUserData() );
 
+		pObject1->ClearStartedInside( pObject2 );
+		pObject2->ClearStartedInside( pObject1 );
+
 		if ( pObject1->IsFluid() || pObject2->IsFluid() )
 		{
 			const uint32 uThreadId = GetThreadId();
@@ -223,6 +229,9 @@ public:
 		VJoltAssert( pObject0 != pObject1 );
 
 		if ( !pObject0 || !pObject1 )
+			return false;
+
+		if ( pObject0->StartedInside( pObject1 ) || pObject1->StartedInside( pObject0 ) )
 			return false;
 
 		if ( ( pObject0->GetCallbackFlags() & CALLBACK_ENABLING_COLLISION ) && ( pObject1->GetCallbackFlags() & CALLBACK_MARKED_FOR_DELETE ) )
