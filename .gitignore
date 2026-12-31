@@ -1,0 +1,12 @@
+# Build outputs
+build/
+build-*/
+CMakeUserPresets.json
+.playwright-mcp/
+
+# OS / editor artifacts
+.DS_Store
+*.swp
+*~
+.vscode/
+.idea/

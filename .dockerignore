@@ -1,0 +1,8 @@
+.git
+build
+build-*
+lib
+devtools
+dx9sdk/lib
+**/.DS_Store
+.env*
